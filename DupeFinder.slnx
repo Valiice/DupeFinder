@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="DupeFinder.Core/DupeFinder.Core.csproj" />
+  <Project Path="DupeFinder.Tests/DupeFinder.Tests.csproj" />
+  <Project Path="DupeFinder/DupeFinder.csproj" />
+</Solution>
