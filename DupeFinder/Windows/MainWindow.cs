@@ -33,6 +33,8 @@ internal sealed class MainWindow : Window
         new(0.86f, 0.45f, 0.95f, 1f),
         new(0.80f, 0.66f, 0.50f, 1f),
         new(0.72f, 0.86f, 0.36f, 1f),
+        new(0.88f, 0.28f, 0.44f, 1f),
+        new(0.62f, 0.63f, 0.31f, 1f),
     ];
 
     private static readonly Vector4 Support = new(1.0f, 0.35f, 0.35f, 0.9f);
