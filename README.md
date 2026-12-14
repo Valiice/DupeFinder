@@ -5,6 +5,7 @@
 [![GitHub License](https://img.shields.io/github/license/Valiice/DupeFinder?style=flat-square&color=orange)](LICENSE.md)
 [![GitHub Issues](https://img.shields.io/github/issues/Valiice/DupeFinder?style=flat-square)](https://github.com/Valiice/DupeFinder/issues)
 [![Download Latest Zip](https://img.shields.io/badge/Download-Latest%20Zip-blue?style=flat-square)](https://github.com/Valiice/DupeFinder/releases/latest/download/DupeFinder.zip)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ukdpD58a7H)
 
 Find items split across your retainers and inventory.
 
