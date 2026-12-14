@@ -22,6 +22,12 @@ public class Configuration : IPluginConfiguration
 
     public bool DebugTrace { get; set; }
 
+    public string? LastSeenVersion { get; set; }
+
+    public bool DiscordNoticeDismissed { get; set; }
+
+    public bool ShowHeaderLinks { get; set; } = true;
+
     public static Configuration Load(IDalamudPluginInterface pluginInterface) =>
         pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 

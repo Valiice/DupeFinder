@@ -2,7 +2,6 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Dalamud.Interface;
-using Dalamud.Interface.Components;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
@@ -17,7 +16,6 @@ internal sealed class MainWindow : Window
     private const float MinHeight = 160;
     private const string Title = "DUPE FINDER";
     private const string Tidy = "all tidy";
-    private const string SupportLink = "https://ko-fi.com/valiice";
 
     private static readonly Vector2 StartSize = new(460, 480);
 
@@ -37,14 +35,9 @@ internal sealed class MainWindow : Window
         new(0.62f, 0.63f, 0.31f, 1f),
     ];
 
-    private static readonly Vector4 Support = new(1.0f, 0.35f, 0.35f, 0.9f);
-    private static readonly Vector4 SupportActive = new(1.0f, 0.25f, 0.25f, 1.0f);
-    private static readonly Vector4 SupportHovered = new(1.0f, 0.35f, 0.35f, 0.75f);
-
     private readonly Configuration config;
     private readonly Scanner scanner;
     private bool showSettings;
-    private float supportWidth;
 
     private IReadOnlyList<Duplicate>? shownDuplicates;
     private Row[] rows = [];
@@ -86,6 +79,17 @@ internal sealed class MainWindow : Window
         this.DrawHeader();
         if (this.showSettings)
             this.DrawSettings();
+
+        if (!this.config.DiscordNoticeDismissed)
+        {
+            DiscordNotice.Draw(
+                this.config,
+                "We now have a Discord!",
+                "Help, ideas and release news for all of Vali's plugins.",
+                "Join",
+                ImGui.GetContentRegionAvail().X,
+                markNew: false);
+        }
 
         if (this.notice.Length > 0)
         {
@@ -234,8 +238,8 @@ internal sealed class MainWindow : Window
         ImGui.PushFont(UiBuilder.IconFont);
         var width = ImGui.CalcTextSize(cog).X + ImGui.CalcTextSize(times).X + (style.FramePadding.X * 4) + style.ItemSpacing.X;
         ImGui.PopFont();
-        if (this.supportWidth > 0)
-            width += this.supportWidth + style.ItemSpacing.X;
+        if (this.config.ShowHeaderLinks)
+            width += Theme.LinksWidth;
 
         var headerWidth = ImGui.CalcTextSize(Title).X + ImGui.CalcTextSize(status).X + width + (style.ItemSpacing.X * 2) + (style.WindowPadding.X * 2);
         this.SizeConstraints = new WindowSizeConstraints
@@ -244,10 +248,8 @@ internal sealed class MainWindow : Window
             MaximumSize = new Vector2(float.MaxValue),
         };
         ImGui.SameLine(ImGui.GetWindowWidth() - style.WindowPadding.X - width);
-        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Coffee, "Support", Support, SupportActive, SupportHovered))
-            Dalamud.Utility.Util.OpenLink(SupportLink);
-        this.supportWidth = ImGui.GetItemRectSize().X;
-        ImGui.SameLine();
+        if (this.config.ShowHeaderLinks)
+            Theme.DrawLinks();
         if (Theme.HeaderButton(cog, "Settings"))
             this.showSettings = !this.showSettings;
         ImGui.SameLine();
@@ -263,6 +265,7 @@ internal sealed class MainWindow : Window
         this.Toggle("Count my saddlebag", this.config.IncludeSaddlebag, v => this.config.IncludeSaddlebag = v, "Off: stacks in your chocobo saddlebag are ignored.");
         this.DrawSortPicker();
         this.Toggle("Debug trace", this.config.DebugTrace, v => this.config.DebugTrace = Diagnostics.Enabled = v, $"Records what is read from retainers and what counts as a duplicate, for troubleshooting.{Environment.NewLine}{Diagnostics.TracePath}");
+        this.Toggle("Show Support and Discord buttons", this.config.ShowHeaderLinks, v => this.config.ShowHeaderLinks = v, "Off: the header shows only the settings and close buttons.");
         ImGui.PopStyleColor(2);
         ImGui.Dummy(new Vector2(0, 4 * ImGuiHelpers.GlobalScale));
     }
