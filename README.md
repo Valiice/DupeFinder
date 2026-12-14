@@ -62,6 +62,12 @@ With all three closed the plugin does nothing. What it has read is kept per char
 - A retainer you no longer have stays in the remembered data until you delete that character's file in the plugin's config folder.
 - The plugin reads inventories straight from the game's memory, so a game patch can break it until the plugin is updated.
 
+## Help and support
+
+Questions, bug reports and ideas are welcome on Discord: [join Vali's Plugins](https://discord.gg/ukdpD58a7H).
+
+The plugin is free and stays free. If you want to say thanks, you can [buy me a coffee on Ko-fi](https://ko-fi.com/valiice). A donation is only a thank-you and buys nothing extra.
+
 ## License & Copyright
 
 Copyright © 2026 Valiice
