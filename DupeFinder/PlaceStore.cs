@@ -13,6 +13,8 @@ internal sealed class PlaceStore
 
     public IReadOnlyCollection<Place> Places => this.places.Values;
 
+    public IReadOnlyDictionary<ulong, Place> All => this.places;
+
     public bool AnyRetainer => this.places.Count > (this.places.ContainsKey(Saddlebag) ? 1 : 0);
 
     private string FilePath => Path.Combine(Services.PluginInterface.ConfigDirectory.FullName, $"{this.Character:X}.json");

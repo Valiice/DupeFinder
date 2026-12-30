@@ -19,6 +19,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ChangelogWindow changelogWindow;
     private readonly Scanner scanner;
     private readonly OpenWatcher watcher;
+    private readonly InventoryMover mover = new();
+    private readonly RetainerMerger retainerMerger;
     private DevBridge? devBridge;
 
     private Watched watched;
@@ -33,6 +35,7 @@ public sealed class Plugin : IDalamudPlugin
         var config = Configuration.Load(pluginInterface);
         Diagnostics.Start(config.DebugTrace);
         this.scanner = new Scanner(config);
+        this.retainerMerger = new RetainerMerger(this.scanner);
 
         var current = typeof(Plugin).Assembly.GetName().Version ?? new Version();
         var all = LoadChangelog();
@@ -40,7 +43,7 @@ public sealed class Plugin : IDalamudPlugin
         var releases = pluginInterface.IsDev ? all : Changelog.Shipped(all, current);
         var seenUpTo = releases.Select(r => r.Version).Append(current).Max()!;
         this.changelogWindow = new ChangelogWindow(releases, config, () => MarkSeen(config, seenUpTo));
-        this.mainWindow = new MainWindow(config, this.scanner) { VisibilityChanged = this.OnWatchedChanged };
+        this.mainWindow = new MainWindow(config, this.scanner, this.mover, this.retainerMerger) { VisibilityChanged = this.OnWatchedChanged };
         this.windowSystem.AddWindow(this.mainWindow);
         this.windowSystem.AddWindow(this.changelogWindow);
 
@@ -108,6 +111,8 @@ public sealed class Plugin : IDalamudPlugin
 
     private void Teardown()
     {
+        this.mover.Stop("Plugin unloaded.");
+        this.retainerMerger.Dispose();
         this.devBridge?.Dispose();
         Services.CommandManager.RemoveHandler(CommandName);
         Services.Framework.Update -= this.OnUpdate;
@@ -144,6 +149,9 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnWatchedChanged()
     {
+        if (!this.mainWindow.IsOpen)
+            this.mover.Stop("Stopped: window closed.");
+
         // One read with the old state keeps a change made just before closing; one with the new state shows it at once.
         var wasScanning = this.watched.Any;
         if (wasScanning)
@@ -157,7 +165,7 @@ public sealed class Plugin : IDalamudPlugin
             this.scans = 0;
         }
 
-        this.Subscribe(this.watched.Any || Diagnostics.Enabled);
+        this.Subscribe(this.watched.Any || Diagnostics.Enabled || this.mover.Running);
     }
 
     private void Subscribe(bool wanted)
@@ -174,6 +182,8 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnUpdate(IFramework framework)
     {
+        this.mover.Tick(framework.UpdateDelta);
+
         if (Diagnostics.Enabled && (this.sinceVerify += framework.UpdateDelta) >= VerifyInterval)
         {
             this.sinceVerify = TimeSpan.Zero;
@@ -182,7 +192,7 @@ public sealed class Plugin : IDalamudPlugin
 
         if (!this.watched.Any)
         {
-            this.Subscribe(Diagnostics.Enabled);
+            this.Subscribe(Diagnostics.Enabled || this.mover.Running);
             return;
         }
 

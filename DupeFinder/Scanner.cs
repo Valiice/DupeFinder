@@ -17,6 +17,8 @@ internal sealed class Scanner(Configuration config)
 
     public IReadOnlyCollection<Place> Remembered => this.store.Places;
 
+    public IReadOnlyDictionary<ulong, Place> RememberedById => this.store.All;
+
     public bool AnyRetainerScanned => this.store.AnyRetainer;
 
     public void Update(Watched watched)

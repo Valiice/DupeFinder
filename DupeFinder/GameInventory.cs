@@ -6,6 +6,10 @@ namespace DupeFinder;
 
 internal readonly record struct ActiveRetainer(ulong Id, string Name, int ItemCount);
 
+internal readonly record struct SlotStack(InventoryType Container, int Slot, uint ItemId, bool Hq, int Quantity);
+
+internal readonly record struct SlotRef(InventoryType Container, int Slot);
+
 internal static unsafe class GameInventory
 {
     public static readonly InventoryType[] Bags =
@@ -21,10 +25,16 @@ internal static unsafe class GameInventory
     ];
 
     public const string SaddlebagAddon = "InventoryBuddy";
+    public const string RetainerAddon = "InventoryRetainer";
+    public const string RetainerLargeAddon = "InventoryRetainerLarge";
 
     public static bool AtSummoningBell => Services.Condition[ConditionFlag.OccupiedSummoningBell];
 
     public static bool SaddlebagOpen => Services.GameGui.GetAddonByName(SaddlebagAddon).IsVisible;
+
+    public static bool RetainerOpen =>
+        Services.GameGui.GetAddonByName(RetainerAddon).IsVisible ||
+        Services.GameGui.GetAddonByName(RetainerLargeAddon).IsVisible;
 
     public static ActiveRetainer? Active()
     {
@@ -69,6 +79,67 @@ internal static unsafe class GameInventory
         }
 
         return piles;
+    }
+
+    public static List<SlotStack>? ReadSlots(InventoryType[] types)
+    {
+        var manager = InventoryManager.Instance();
+        var first = manager->GetInventoryContainer(types[0]);
+        if (first == null || !first->IsLoaded)
+            return null;
+
+        var stacks = new List<SlotStack>(first->Size * types.Length);
+        foreach (var type in types)
+        {
+            var container = manager->GetInventoryContainer(type);
+            if (container == null || !container->IsLoaded)
+                continue;
+
+            for (var i = 0; i < container->Size; i++)
+            {
+                ref readonly var item = ref container->Items[i];
+                if (item.ItemId != 0)
+                    stacks.Add(new SlotStack(type, i, item.ItemId, item.Flags.HasFlag(InventoryItem.ItemFlags.HighQuality), item.Quantity));
+            }
+        }
+
+        return stacks;
+    }
+
+    public static (uint ItemId, bool Hq, int Quantity)? ReadSlot(SlotRef s)
+    {
+        var manager = InventoryManager.Instance();
+        var c = manager->GetInventoryContainer(s.Container);
+        if (c == null || !c->IsLoaded || s.Slot >= c->Size)
+            return null;
+
+        var item = c->Items[s.Slot];
+        if (item.ItemId == 0 || item.Quantity <= 0)
+            return null;
+
+        return (item.ItemId, item.Flags.HasFlag(InventoryItem.ItemFlags.HighQuality), item.Quantity);
+    }
+
+    public static void Move(SlotRef from, SlotRef to) =>
+        InventoryManager.Instance()->MoveItemSlot(from.Container, (ushort)from.Slot, to.Container, (ushort)to.Slot, true);
+
+    public static (InventoryType Container, int Slot)? FirstEmpty(InventoryType[] types)
+    {
+        var manager = InventoryManager.Instance();
+        foreach (var type in types)
+        {
+            var container = manager->GetInventoryContainer(type);
+            if (container == null || !container->IsLoaded)
+                continue;
+
+            for (var i = 0; i < container->Size; i++)
+            {
+                if (container->Items[i].ItemId == 0)
+                    return (type, i);
+            }
+        }
+
+        return null;
     }
 
     public static string LoadedAndUsed(InventoryType[] types)
