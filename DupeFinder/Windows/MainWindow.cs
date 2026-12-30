@@ -37,6 +37,8 @@ internal sealed class MainWindow : Window
 
     private readonly Configuration config;
     private readonly Scanner scanner;
+    private readonly InventoryMover mover;
+    private readonly RetainerMerger retainerMerger;
     private bool showSettings;
 
     private IReadOnlyList<Duplicate>? shownDuplicates;
@@ -47,11 +49,13 @@ internal sealed class MainWindow : Window
     private bool shownAnyScanned = true;
     private string notice = string.Empty;
 
-    public MainWindow(Configuration config, Scanner scanner)
+    public MainWindow(Configuration config, Scanner scanner, InventoryMover mover, RetainerMerger retainerMerger)
         : base("DupeFinder###DupeFinderMain", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar)
     {
         this.config = config;
         this.scanner = scanner;
+        this.mover = mover;
+        this.retainerMerger = retainerMerger;
         this.Size = StartSize;
         this.SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -98,6 +102,9 @@ internal sealed class MainWindow : Window
             ImGui.PopTextWrapPos();
         }
 
+        if (this.rows.Length > 0 || this.mover.Running || this.retainerMerger.Running)
+            this.DrawMergeControls();
+
         if (this.rows.Length == 0)
         {
             ImGui.TextColored(Theme.Muted, "No duplicates found.");
@@ -110,7 +117,7 @@ internal sealed class MainWindow : Window
         {
             foreach (var row in this.rows)
             {
-                DrawRow(row);
+                this.DrawRow(row);
                 ImGui.Dummy(new Vector2(0, 4 * scale));
             }
         }
@@ -124,6 +131,7 @@ internal sealed class MainWindow : Window
     {
         var name = item?.Name.ToString() ?? $"Item {duplicate.ItemId}";
         return new Row(
+            duplicate.ItemId,
             (uint)(item?.Icon ?? 0),
             duplicate.Hq,
             duplicate.Hq ? $"{name} {SeIconChar.HighQuality.ToIconString()}" : name,
@@ -134,7 +142,7 @@ internal sealed class MainWindow : Window
                 colors.GetValueOrDefault(holding.Place, Theme.Blue)))]);
     }
 
-    private static void DrawRow(Row row)
+    private void DrawRow(Row row)
     {
         var scale = ImGuiHelpers.GlobalScale;
         if (row.Icon != 0)
@@ -148,7 +156,65 @@ internal sealed class MainWindow : Window
         ImGui.TextColored(Theme.Bright, row.Name);
         ImGui.TextColored(Theme.Muted, row.Detail);
         DrawPills(row.Pills);
+        using (Theme.ControlColors())
+        using (Theme.ControlStyle())
+        {
+            if (this.mover.Running)
+            {
+                if (ImGui.SmallButton("Stop"))
+                    this.mover.Stop("Stopped.");
+            }
+            else if (ImGui.SmallButton("Merge"))
+            {
+                this.mover.StartItem(row.ItemId, row.Hq);
+            }
+
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Move the smaller stacks into the bigger stack. Only stacks in the open containers are moved.");
+        }
+
         ImGui.EndGroup();
+    }
+
+    private void DrawMergeControls()
+    {
+        using (Theme.ControlColors())
+        using (Theme.ControlStyle())
+        {
+            if (this.mover.Running)
+            {
+                if (ImGui.Button("Stop merging"))
+                    this.mover.Stop("Stopped.");
+            }
+            else if (ImGui.Button("Merge all stacks"))
+            {
+                this.mover.StartAll();
+            }
+
+            if (this.mover.Status.Length > 0)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(Theme.Muted, this.mover.Status);
+            }
+
+            if (this.retainerMerger.Running)
+            {
+                if (ImGui.Button("Stop retainer merge"))
+                    this.retainerMerger.Stop("Stopped.");
+            }
+            else if (ImGui.Button("Merge across retainers"))
+            {
+                this.retainerMerger.Start();
+            }
+
+            if (this.retainerMerger.Status.Length > 0)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(Theme.Muted, this.retainerMerger.Status);
+            }
+        }
+
+        ImGui.Dummy(new Vector2(0, 4 * ImGuiHelpers.GlobalScale));
     }
 
     private static void DrawPills(PillText[] pills)
@@ -306,5 +372,5 @@ internal sealed class MainWindow : Window
 
     private readonly record struct PillText(string Text, string Hint, Vector4 Color);
 
-    private sealed record Row(uint Icon, bool Hq, string Name, string Detail, PillText[] Pills);
+    private sealed record Row(uint ItemId, uint Icon, bool Hq, string Name, string Detail, PillText[] Pills);
 }
